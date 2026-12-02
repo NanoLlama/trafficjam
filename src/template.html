@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Traffic Jam">
+<meta name="description" content="Slide the cars and trucks until the red car can drive out of the jam.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c6c7ca'/%3E%3Crect x='8' y='24' width='40' height='18' rx='5' fill='%23d8262c'/%3E%3Crect x='22' y='27' width='12' height='12' rx='3' fill='%23e8494e'/%3E%3Cpath d='M52 26l8 7-8 7z' fill='%23d8262c'/%3E%3C/svg%3E">
+<title>Traffic Jam</title>
+<style>
+  :root{
+    --bg:#f4f1e8; --bg-glow:#fffdf6; --ink:#1d1d1f; --muted:#67676c; --surface:#ffffff; --surface-2:#efece3;
+    --line:#d9d4c4; --shadow:rgba(0,0,0,.18); --scrim:rgba(20,20,25,.55);
+    --frame:#c6c7ca; --floor:#d3d4d7; --cell:#dcdde0;
+    --red:#d8262c; --orange:#f29a1f; --star:#f5b301; --star-off:#d8d4c8;
+    --beg:#1f8a3c; --int:#ee7d1c; --adv:#1d5cc2; --lvl:var(--beg);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#1b1a17; --bg-glow:#26241f; --ink:#f1eee6; --muted:#a9a69d; --surface:#2b2a27; --surface-2:#34322e;
+      --line:#4a473f; --shadow:rgba(0,0,0,.45); --scrim:rgba(0,0,0,.65); --star-off:#55524a; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#1b1a17; --bg-glow:#26241f; --ink:#f1eee6; --muted:#a9a69d; --surface:#2b2a27; --surface-2:#34322e;
+    --line:#4a473f; --shadow:rgba(0,0,0,.45); --scrim:rgba(0,0,0,.65); --star-off:#55524a; color-scheme:dark;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Avenir Next","Futura","Trebuchet MS",system-ui,sans-serif;}
+  :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+  body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;
+    padding-block:calc(10px + var(--sat)) calc(24px + var(--sab));
+    padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+    background-image:radial-gradient(circle at 20% 10%,var(--bg-glow) 0,transparent 55%);}
+  button{font:inherit;color:inherit;touch-action:manipulation}
+  button:focus-visible,input:focus-visible,.tile:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  .app{width:100%;max-width:460px;display:grid;grid-template-columns:minmax(0,1fr);
+       grid-template-areas:"top" "head" "board" "ctrl";gap:10px}
+  .top{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{margin:0;text-align:center;font-size:clamp(28px,8.5vw,40px);font-style:italic;font-weight:900;
+     letter-spacing:-1px;line-height:1;text-shadow:2px 2px 0 rgba(0,0,0,.2);white-space:nowrap}
+  h1 .a{color:var(--red)} h1 .b{color:var(--orange)}
+  .icon{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--surface);font-size:20px;
+        box-shadow:0 2px 0 var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .icon svg{width:22px;height:22px}
+
+  .head{grid-area:head;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .tabs{display:flex;gap:6px}
+  .tab{flex:1;min-width:0;min-height:44px;border:0;border-radius:10px;padding:8px 2px;font-weight:800;font-size:13px;
+       letter-spacing:.3px;text-transform:uppercase;color:#fff;opacity:.45;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+  .tab.on{opacity:1;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+  [data-l=beginner]{--lvl:var(--beg)} [data-l=intermediate]{--lvl:var(--int)} [data-l=advanced]{--lvl:var(--adv)}
+  .tab{background:var(--lvl)}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .nav{display:flex;align-items:center;gap:4px}
+  .nav>button{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);font-size:20px;font-weight:900;
+       box-shadow:0 2px 0 var(--shadow);cursor:pointer}
+  .num{min-width:58px;height:44px;border:0;background:none;cursor:pointer;padding:0 4px;display:flex;align-items:center;
+       justify-content:center;gap:2px;font-size:30px;font-weight:900;font-style:italic;color:var(--red);
+       text-shadow:1.5px 1.5px 0 rgba(0,0,0,.25);border-radius:10px}
+  .num .caret{font-size:12px;font-style:normal;color:var(--muted);text-shadow:none;margin-left:2px}
+  .num.rand{font-size:14px;letter-spacing:.5px;font-style:normal;color:var(--ink);text-shadow:none;max-width:130px;
+       white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats{display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:1px;font-size:12px;color:var(--muted);
+       text-align:right;align-items:baseline}
+  .stats b{color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums}
+  .stats .full{grid-column:1/-1}
+  .backrow{display:none}
+  .backrow.on{display:flex}
+  .back{border:0;background:var(--surface);border-radius:999px;padding:0 14px;min-height:36px;font-weight:800;font-size:13px;
+       box-shadow:0 2px 0 var(--shadow);cursor:pointer;color:var(--ink)}
+
+  /* board */
+  .boardwrap{grid-area:board;width:min(100%,max(270px,calc(100vh - 270px)));width:min(100%,max(270px,calc(100svh - 270px)));
+       justify-self:center;position:relative}
+  .board{position:relative;background:var(--frame);border-radius:20px;padding:4%;padding-top:11%;padding-right:5%;
+         border:3px solid #6f7175;box-shadow:inset 0 2px 0 #e6e7e9,inset 0 -3px 0 #a7a9ad,0 8px 20px rgba(0,0,0,.15);
+         -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .slot{position:absolute;top:2.6%;left:50%;transform:translateX(-50%);width:44%;height:5.4%;border-radius:10px;
+        background:#d9dadc;border:2px solid #9a9ca0}
+  .slot::after{content:"";position:absolute;left:12%;right:12%;top:38%;height:22%;background:#222;border-radius:2px}
+  .grid{position:relative;aspect-ratio:1/1;background:var(--floor);border-radius:6px;
+        box-shadow:inset 0 0 0 2px #a9abaf;touch-action:none}
+  .cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr)}
+  .cells div{margin:9%;border-radius:4px;background:var(--cell);box-shadow:inset 2px 2px 0 #f3f3f5,inset -2px -2px 0 #b6b8bc}
+  .exit{position:absolute;right:-4.2%;width:4.2%;top:calc(100%/6*2);height:calc(100%/6);background:var(--floor);
+        box-shadow:inset 0 2px 0 #a9abaf,inset 0 -2px 0 #a9abaf}
+  .exit::after{content:"";position:absolute;right:-60%;top:50%;transform:translateY(-50%);
+        border:7px solid transparent;border-left:9px solid var(--red);opacity:.8}
+  .busy{position:absolute;inset:0;z-index:8;display:none;align-items:center;justify-content:center;
+       background:rgba(211,212,215,.8);border-radius:6px;font-weight:800;color:#333}
+  .busy.on{display:flex}
+
+  /* pieces */
+  .piece{position:absolute;padding:.9%;touch-action:none;cursor:grab;z-index:2;outline:none}
+  .piece.drag{cursor:grabbing;z-index:5}
+  .piece.anim{transition:transform .18s ease-out}
+  .body{position:relative;width:100%;height:100%;border-radius:9px;background:var(--c);
+        box-shadow:inset 0 0 0 2px rgba(0,0,0,.14),inset 3px 3px 0 rgba(255,255,255,.35),
+                   inset -3px -3px 0 rgba(0,0,0,.18),0 3px 4px rgba(0,0,0,.25)}
+  .piece.drag .body{box-shadow:inset 0 0 0 2px rgba(0,0,0,.14),inset 3px 3px 0 rgba(255,255,255,.35),
+                   inset -3px -3px 0 rgba(0,0,0,.18),0 8px 14px rgba(0,0,0,.3)}
+  .piece:focus-visible .body{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
+  .car .roof{position:absolute;border-radius:6px;background:var(--c);
+        box-shadow:inset 0 0 0 2px rgba(0,0,0,.16),inset 2px 2px 0 rgba(255,255,255,.45),0 2px 3px rgba(0,0,0,.25)}
+  .car.H .roof{left:34%;width:30%;top:20%;height:60%}
+  .car.V .roof{top:34%;height:30%;left:20%;width:60%}
+  .car .glass{position:absolute;background:rgba(255,255,255,.35);border-radius:3px}
+  .car.H .glass{left:60%;width:6%;top:26%;height:48%}
+  .car.V .glass{top:60%;height:6%;left:26%;width:48%}
+  .truck.H .cargo{position:absolute;left:6%;width:64%;top:14%;height:72%;border-radius:4px;
+        background:repeating-linear-gradient(90deg,transparent 0 17%,rgba(0,0,0,.16) 17% 19%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.13)}
+  .truck.V .cargo{position:absolute;top:6%;height:64%;left:14%;width:72%;border-radius:4px;
+        background:repeating-linear-gradient(180deg,transparent 0 17%,rgba(0,0,0,.16) 17% 19%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.13)}
+  .truck .cab{position:absolute;border-radius:5px;background:var(--c);box-shadow:inset 0 0 0 2px rgba(0,0,0,.16),inset 2px 2px 0 rgba(255,255,255,.4)}
+  .truck.H .cab{left:75%;width:17%;top:20%;height:60%}
+  .truck.V .cab{top:75%;height:17%;left:20%;width:60%}
+  .lbl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;
+       background:#fff;color:#111;font-weight:900;font-size:15px;display:none;align-items:center;justify-content:center;
+       box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+  .showlbl .lbl{display:flex}
+  .piece.hint .body{animation:pulse .9s ease-in-out infinite}
+  @keyframes pulse{50%{filter:brightness(1.25);box-shadow:0 0 0 4px #fff,0 0 0 7px var(--red)}}
+  .ghost{position:absolute;padding:.9%;z-index:1;pointer-events:none}
+  .ghost div{width:100%;height:100%;border-radius:9px;border:3px dashed var(--c);background:rgba(255,255,255,.35)}
+  .arrow{position:absolute;z-index:6;pointer-events:none;width:32px;height:32px;border-radius:50%;
+       background:rgba(20,20,25,.82);color:#fff;font-size:20px;font-weight:900;line-height:32px;text-align:center;
+       box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+
+  .ctrl{grid-area:ctrl;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .btn{border:0;border-radius:12px;min-height:46px;padding:10px 6px;font-weight:800;font-size:15px;
+       background:var(--surface);box-shadow:0 3px 0 var(--shadow);cursor:pointer}
+  .btn:active,.nav>button:active,.icon:active{transform:translateY(2px);box-shadow:0 1px 0 var(--shadow)}
+  .btn:disabled{opacity:.4}
+  .hintbtn{background:#ffd23a;color:#1d1d1f}
+  .msg{min-height:40px;text-align:center;font-size:14px;color:var(--muted);line-height:1.4}
+  .seedbar{display:flex;gap:6px}
+  .seedbar input{flex:1;min-width:0;min-height:46px;border:2px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;
+       font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:var(--surface);color:var(--ink)}
+  .seedbar input:focus{outline:none;border-color:var(--red)}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .dice{background:var(--red);color:#fff}
+  .daily{background:var(--lvl);color:#fff}
+  .daily .streak{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.25);font-size:13px}
+  .keys{display:none;text-align:center;font-size:12px;color:var(--muted)}
+  .keys kbd{font:inherit;font-weight:800;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--surface)}
+
+  /* overlays */
+  .overlay{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;z-index:20;
+       padding:calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom))}
+  .overlay.on{display:flex}
+  .card{background:var(--surface);border-radius:18px;padding:22px 20px 18px;text-align:center;max-width:340px;width:100%;
+        box-shadow:0 20px 50px rgba(0,0,0,.35);animation:pop .3s ease-out}
+  @keyframes pop{from{transform:scale(.85);opacity:0}}
+  .card h2{margin:0 0 4px;font-style:italic;font-weight:900;font-size:30px;color:var(--red)}
+  .card p{margin:4px 0 14px;color:var(--muted)}
+  .row{display:flex;gap:8px}
+  .row .btn{flex:1}
+  .go{background:var(--red);color:#fff}
+  .stars{font-size:38px;letter-spacing:4px;line-height:1.1;margin:4px 0}
+  .stars .s{color:var(--star-off);display:inline-block}
+  .stars .s.on{color:var(--star);text-shadow:0 2px 0 rgba(0,0,0,.18)}
+  .stars .s.on.pop{animation:starpop .4s ease-out backwards}
+  @keyframes starpop{from{transform:scale(0) rotate(-40deg)}}
+  .wstats{display:flex;justify-content:center;gap:16px;margin:6px 0 2px;font-size:13px;color:var(--muted)}
+  .wstats b{display:block;color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+  .newbest{color:var(--beg);font-weight:800;font-size:13px;min-height:18px;margin-bottom:10px}
+
+  .sheet{background:var(--surface);border-radius:18px;width:100%;max-width:520px;max-height:100%;display:flex;flex-direction:column;
+        box-shadow:0 20px 50px rgba(0,0,0,.35);animation:pop .25s ease-out;overflow:hidden}
+  .sheet header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 6px 18px}
+  .sheet h2{margin:0;font-size:20px;font-weight:900;font-style:italic}
+  .close{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface-2);font-size:22px;cursor:pointer}
+  .sheet .tabs{padding:0 12px}
+  .summary{padding:10px 18px 4px;font-weight:800;color:var(--lvl);font-size:14px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;padding:8px 12px 16px;overflow-y:auto;
+        overscroll-behavior:contain}
+  .tile{position:relative;min-height:50px;border-radius:10px;border:2px solid var(--lvl);background:var(--surface);color:var(--lvl);
+        font-weight:900;font-size:16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        padding:2px 0;gap:0;line-height:1.1}
+  .tile.done{background:var(--lvl);color:#fff}
+  .tile.cur{box-shadow:0 0 0 3px var(--ink)}
+  .tile .ts{font-size:9px;letter-spacing:0;color:inherit;opacity:.95}
+  .tile:not(.done) .ts{visibility:hidden}
+  .tile .card-dot{position:absolute;top:2px;right:4px;font-size:9px}
+  .settings{padding:6px 18px 18px;display:flex;flex-direction:column;gap:4px}
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--line);cursor:pointer}
+  .setrow span small{display:block;color:var(--muted);font-size:12px}
+  .switch{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:999px;background:var(--star-off);position:relative;
+        cursor:pointer;flex:none;transition:background .15s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;
+        box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+  .switch:checked{background:var(--beg)}
+  .switch:checked::after{transform:translateX(20px)}
+  .danger{background:#fbe3e3;color:#a1161b}
+  .confirm{display:none;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--surface-2)}
+  .confirm.on{display:flex}
+  .confirm p{margin:0;font-weight:700}
+  .themerow{display:flex;gap:6px}
+  .themerow .btn{flex:1;min-height:40px;font-size:13px}
+  .themerow .btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+
+  /* wide screens: board on the left, everything else on the right */
+  @media (min-width:900px){
+    body{justify-content:center}
+    .app{max-width:1060px;grid-template-columns:minmax(0,1fr) 360px;column-gap:36px;row-gap:14px;
+         grid-template-areas:"top top" "board head" "board ctrl";grid-template-rows:auto auto 1fr;align-items:start}
+    .top{justify-content:center;gap:24px}
+    .boardwrap{width:min(100%,600px,calc(100vh - 120px))}
+    .keys{display:block}
+    .msg{text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .piece.anim{transition:none}
+    .piece.hint .body{animation:none;box-shadow:0 0 0 4px #fff,0 0 0 7px var(--red)}
+    .card,.sheet,.stars .s.on.pop{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-l="beginner">
+  <header class="top">
+    <button class="icon" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <h1><span class="a">TRAFFIC</span> <span class="b">JAM</span></h1>
+    <button class="icon" id="mute" aria-label="Sound on" aria-pressed="false">🔊</button>
+  </header>
+
+  <section class="head">
+    <div class="tabs" id="tabs" role="group" aria-label="Level">
+      <button class="tab" data-l="beginner">Beginner</button>
+      <button class="tab" data-l="intermediate">Intermediate</button>
+      <button class="tab" data-l="advanced">Advanced</button>
+    </div>
+    <div class="bar">
+      <div class="nav">
+        <button id="prev" aria-label="Previous puzzle">‹</button>
+        <button class="num" id="num" aria-label="Choose a puzzle" aria-haspopup="dialog"><span id="numText">1</span><span class="caret" aria-hidden="true">▼</span></button>
+        <button id="next" aria-label="Next puzzle">›</button>
+      </div>
+      <div class="stats" aria-label="Game stats">
+        <span>Moves <b id="moves">0</b></span><span>Time <b id="time">0:00</b></span>
+        <span class="full">Best possible: <span id="min">–</span></span>
+      </div>
+    </div>
+    <div class="backrow" id="backrow"><button class="back" id="back">‹ Back to #1</button></div>
+  </section>
+
+  <div class="boardwrap">
+    <div class="board" id="board">
+      <div class="slot"></div>
+      <div class="grid" id="grid" role="group" aria-label="Puzzle board, 6 by 6. Exit on the right of row 3.">
+        <div class="cells" id="cells" aria-hidden="true"></div>
+        <div class="exit" aria-hidden="true"></div>
+        <div class="busy" id="busy">Building a new jam…</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="ctrl">
+    <div class="controls">
+      <button class="btn" id="undo" aria-keyshortcuts="U Control+Z">↶ Undo</button>
+      <button class="btn" id="reset" aria-keyshortcuts="R">⟲ Reset</button>
+      <button class="btn hintbtn" id="hint" aria-keyshortcuts="H">💡 Hint</button>
+    </div>
+    <div class="msg" id="msg" aria-live="polite">Slide the cars and trucks so the red car can drive out the exit.</div>
+    <form class="seedbar" id="seedForm">
+      <input id="seed" maxlength="20" placeholder="Enter a seed" aria-label="Seed" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      <button type="submit" class="btn" id="go" style="padding:0 16px">Play</button>
+    </form>
+    <div class="modes">
+      <button class="btn dice" id="rand">🎲 Random</button>
+      <button class="btn daily" id="daily">📅 Daily</button>
+    </div>
+    <div class="keys">Tab or click a piece, then <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> (<kbd>Shift</kbd> = all the way) ·
+      <kbd>H</kbd> hint · <kbd>U</kbd> undo · <kbd>R</kbd> reset · <kbd>N</kbd> next</div>
+  </section>
+</div>
+
+<div class="overlay" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="card">
+    <h2 id="winTitle">You're out!</h2>
+    <div class="stars" id="winStars" aria-hidden="true"><span class="s">★</span><span class="s">★</span><span class="s">★</span></div>
+    <div class="wstats"><div><b id="wMoves">0</b>moves</div><div><b id="wTime">0:00</b>time</div><div><b id="wMin">0</b>best possible</div></div>
+    <p id="winText"></p>
+    <div class="newbest" id="newBest"></div>
+    <div class="row"><button class="btn" id="again">Replay</button><button class="btn go" id="nextWin">Next puzzle</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <div class="sheet" id="pickSheet" data-l="beginner">
+    <header><h2 id="pickTitle">Choose a puzzle</h2><button class="close" id="pickClose" aria-label="Close">×</button></header>
+    <div class="tabs" id="pickTabs" role="group" aria-label="Level">
+      <button class="tab" data-l="beginner">Beginner</button>
+      <button class="tab" data-l="intermediate">Intermediate</button>
+      <button class="tab" data-l="advanced">Advanced</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+</div>
+
+<div class="overlay" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="sheet" style="max-width:380px">
+    <header><h2 id="setTitle">Settings</h2><button class="close" id="setClose" aria-label="Close">×</button></header>
+    <div class="settings">
+      <label class="setrow"><span>Show letters<small>Label pieces to follow the card solutions</small></span><input type="checkbox" class="switch" id="optLetters"></label>
+      <label class="setrow"><span>Sound<small>Clicks, bumps and a win jingle</small></span><input type="checkbox" class="switch" id="optSound"></label>
+      <div class="setrow" style="cursor:default"><span>Theme</span>
+        <div class="themerow" id="themeRow"><button class="btn" data-t="auto">Auto</button><button class="btn" data-t="light">Light</button><button class="btn" data-t="dark">Dark</button></div></div>
+      <div style="height:10px"></div>
+      <button class="btn danger" id="resetProgress">Reset all progress…</button>
+      <div class="confirm" id="confirmBox" role="alertdialog" aria-labelledby="confirmText">
+        <p id="confirmText">Erase all stars, best times, streaks and saved puzzles? This can't be undone.</p>
+        <div class="row"><button class="btn" id="confirmNo">Cancel</button><button class="btn go" id="confirmYes">Erase progress</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sr" id="live" aria-live="assertive"></div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+const PUZZLES = __PUZZLES__;
+const N = 6, EXIT_ROW = 2, LEVELS = ['beginner','intermediate','advanced'];
+const LEVEL_NAME = {beginner:'Beginner', intermediate:'Intermediate', advanced:'Advanced'};
+const COLORS = {X:'#d8262c',A:'#7cc49a',B:'#f5902a',C:'#3d9be0',D:'#f4a2b6',E:'#5a3db5',F:'#1e8456',
+  G:'#30363c',H:'#cdbd9e',I:'#f1e46e',J:'#8b5a3a',K:'#55702c',O:'#f7c31d',P:'#b99ad8',Q:'#2b5fc9',R:'#33b8a8'};
+const COLOR_NAME = {X:'Red',A:'Light green',B:'Orange',C:'Sky blue',D:'Pink',E:'Purple',F:'Dark green',G:'Charcoal',
+  H:'Beige',I:'Pale yellow',J:'Brown',K:'Olive',O:'Yellow',P:'Lavender',Q:'Blue',R:'Teal'};
+const $ = id => document.getElementById(id);
+const grid = $('grid');
+const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } };
+
+// ---------- saved progress (localStorage may be missing or throw) ----------
+const SAVE_KEY = 'trafficjam.v1';
+function freshSave(){ return {v:1, puzzles:{}, last:null, lastIdx:{}, daily:{}, settings:{letters:false, sound:true, theme:'auto'}}; }
+let save = freshSave();
+try {
+  const raw = window.localStorage && localStorage.getItem(SAVE_KEY);
+  if (raw){ const s = JSON.parse(raw); if (s && typeof s === 'object'){
+    save = Object.assign(freshSave(), s); if (!save.lastIdx || typeof save.lastIdx !== 'object') save.lastIdx = {};
+    if (!save.puzzles || typeof save.puzzles !== 'object') save.puzzles = {}; if (!save.daily || typeof save.daily !== 'object') save.daily = {};
+    save.settings = Object.assign(freshSave().settings, s.settings || {}); } }
+} catch(e){}
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+const pkey = (l, i) => l + ':' + i;
+function record(l, i){ return save.puzzles[pkey(l, i)] || null; }
+
+function starsFor(moves, min, hints){
+  if (moves <= min && !hints) return 3;
+  if (moves <= Math.ceil(min * 1.5)) return 2;
+  return 1;
+}
+
+// ---------- game state ----------
+let level = 'beginner', idx = 0;
+let pieces = [], undoStack = [], moves = 0, solved = false, hintCount = 0;
+let current = null;   // {pieces, min, name?, seed?, daily?}
+
+for (let i=0;i<36;i++) $('cells').appendChild(document.createElement('div'));
+function cellPx(){ return grid.clientWidth / N; }
+function pos(p){ return p.o==='H' ? p.c : p.r; }
+
+// ---------- timer: starts on the first move, pauses while the tab is hidden ----------
+const timer = {acc:0, since:null, tick:null};
+function timerElapsed(){ return timer.acc + (timer.since !== null ? performance.now() - timer.since : 0); }
+function fmtTime(ms){ const s = Math.floor(ms/1000); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function showTime(){ $('time').textContent = fmtTime(timerElapsed()); }
+function timerStart(){
+  if (timer.since !== null || solved || document.hidden) return;
+  timer.since = performance.now();
+  if (!timer.tick) timer.tick = setInterval(showTime, 250);
+}
+function timerPause(){
+  if (timer.since !== null){ timer.acc += performance.now() - timer.since; timer.since = null; }
+  clearInterval(timer.tick); timer.tick = null; showTime();
+}
+function timerReset(){ timerPause(); timer.acc = 0; timer.started = false; showTime(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) timerPause();
+  else if (timer.started && !solved) timerStart();
+});
+
+// ---------- loading puzzles ----------
+let genToken = 0;   // bumps whenever the board changes, so late generator replies are ignored
+function load(l, i){
+  genToken++; hideBusy();
+  level = l; idx = ((i % PUZZLES[l].length) + PUZZLES[l].length) % PUZZLES[l].length;
+  save.last = {level, idx}; save.lastIdx[level] = idx; persist();
+  setPuzzle(PUZZLES[level][idx]);
+}
+function setPuzzle(P){
+  current = P;
+  pieces = P.pieces.map(([id,r,c,len,o]) => ({id,r,c,len,o}));
+  undoStack = []; moves = 0; solved = false; hintCount = 0;
+  timerReset();
+  $('app').dataset.l = level;
+  document.querySelectorAll('#tabs .tab').forEach(t => { t.classList.toggle('on', t.dataset.l===level); t.setAttribute('aria-pressed', t.dataset.l===level); });
+  const rand = !!P.seed;
+  $('numText').textContent = rand ? (P.daily ? '📅 ' + P.daily : '🎲 ' + P.seed) : idx+1;
+  $('num').classList.toggle('rand', rand);
+  $('num').setAttribute('aria-label', rand ? `${P.daily ? 'Daily puzzle' : 'Seed ' + P.seed}. Choose a puzzle` : `Puzzle ${idx+1} of ${PUZZLES[level].length}. Choose a puzzle`);
+  $('backrow').classList.toggle('on', rand);
+  $('back').textContent = `‹ Back to ${LEVEL_NAME[level]} #${idx+1}`;
+  $('prev').setAttribute('aria-label', rand ? `Back to puzzle ${idx+1}` : 'Previous puzzle');
+  $('next').setAttribute('aria-label', rand ? `Back to puzzle ${idx+1}` : 'Next puzzle');
+  $('min').textContent = P.min + ' moves';
+  const rec = !rand && record(level, idx);
+  let m = P.daily ? `Daily ${LEVEL_NAME[level]} puzzle for ${P.daily}. Everyone gets the same board today.`
+        : rand ? `Random ${level} board, seed ${P.seed}. Enter this seed any time to replay it.`
+        : P.name ? `This is ${P.name} from your deck.` : 'Slide the cars and trucks so the red car can drive out the exit.';
+  if (rec && rec.solved) m = `${'★'.repeat(rec.stars)}${'☆'.repeat(3-rec.stars)} Solved before: best ${rec.best} moves in ${fmtTime(rec.time)}.` + (P.name ? ` (${P.name} from your deck.)` : '');
+  setMsg(m);
+  try { window.history.replaceState(null, '', rand ? `#${level}-${P.seed}` : location.pathname + location.search); } catch(e){}
+  updateDailyBtn();
+  render();
+}
+
+// ---------- seeded random boards (generated off the main thread) ----------
+// Seed contract: "<version>-<BODY>". A bare BODY means version 1. Version 1 is src/gen.js and is frozen;
+// a future generator gets a new version number and its own function, so old seeds and links keep working.
+__GEN__
+const GEN_VERSIONS = {1: genPuzzle};
+const GEN_CURRENT = 1;
+let worker = null, jobId = 0, pending = {};
+try {
+  const src = Object.entries(GEN_VERSIONS).map(([v, f]) => f.toString().replace(/^function\s+\w+/, `function gen_v${v}`)).join('\n') +
+    `\nconst G={${Object.keys(GEN_VERSIONS).map(v => `${v}:gen_v${v}`).join(',')}};` +
+    '\nonmessage=e=>{const{id,v,seed,level}=e.data;let res=null;try{res=G[v](seed,level);}catch(err){}postMessage({id,res});};';
+  worker = new Worker(URL.createObjectURL(new Blob([src], {type:'text/javascript'})));
+  worker.onmessage = e => { const f = pending[e.data.id]; delete pending[e.data.id]; f && f(e.data.res); };
+  worker.onerror = () => { worker = null; Object.values(pending).forEach(f => f(undefined)); pending = {}; };
+} catch(e){ worker = null; }
+function generate(v, seed, lvl){
+  return new Promise(res => {
+    const local = () => setTimeout(() => { try { res(GEN_VERSIONS[v](seed, lvl)); } catch(e){ res(null); } }, 30);
+    if (worker){ const id = ++jobId; pending[id] = r => r === undefined ? local() : res(r); worker.postMessage({id, v, seed, level:lvl}); }
+    else local();
+  });
+}
+function parseSeed(s){
+  s = (s||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');
+  const m = /^(?:(\d{1,3})-)?([A-Z0-9]{1,16})$/.exec(s);
+  if (!m) return null;
+  const v = m[1] ? +m[1] : 1;
+  return {v, body:m[2], full:`${v}-${m[2]}`};
+}
+function newSeed(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return `${GEN_CURRENT}-${s}`; }
+function hideBusy(){ $('busy').classList.remove('on'); $('go').disabled = $('rand').disabled = $('daily').disabled = false; }
+async function playSeed(seedStr, lvl, daily){
+  const sd = parseSeed(seedStr);
+  if (!sd){ setMsg('Seeds use letters and numbers, like 1-DFG7AL.'); return; }
+  if (!GEN_VERSIONS[sd.v]){ setMsg(`Seed version ${sd.v} needs a newer copy of the game.`); return; }
+  closeWin();
+  const token = ++genToken;
+  $('seed').value = daily ? '' : sd.full;
+  $('busy').classList.add('on'); $('go').disabled = $('rand').disabled = $('daily').disabled = true;
+  const r = await generate(sd.v, sd.body, lvl);
+  if (token !== genToken) return;            // the player moved on; ignore this late result
+  hideBusy();
+  if (!r){ setMsg('Could not build a board from that seed. Try another.'); return; }
+  level = lvl;
+  setPuzzle({pieces: r.pieces, min: r.min, seed: sd.full, daily});
+}
+
+// ---------- daily puzzle ----------
+function ymd(d){ return d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0'); }
+function today(){ return ymd(new Date()); }
+function yesterday(){ const d = new Date(); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate()-1)); }
+function dailyInfo(l){
+  const d = save.daily[l] || {streak:0, last:null};
+  const t = today(), live = d.last === t || d.last === yesterday();
+  return {done: d.last === t, streak: live ? d.streak : 0};
+}
+function updateDailyBtn(){
+  const info = dailyInfo(level);
+  $('daily').innerHTML = `📅 Daily${info.done ? ' ✓' : ''}` + (info.streak ? `<span class="streak" title="Daily streak">🔥${info.streak}</span>` : '');
+  $('daily').setAttribute('aria-label', `Daily ${LEVEL_NAME[level]} puzzle${info.done ? ', solved today' : ''}${info.streak ? `, streak ${info.streak} day${info.streak>1?'s':''}` : ''}`);
+}
+function playDaily(){ const t = today(); playSeed(`1-D${t}`, level, `${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6)}`); }
+function markDaily(l){
+  const t = today(), d = save.daily[l] || {streak:0, last:null};
+  if (d.last === t) return;
+  d.streak = d.last === yesterday() ? d.streak + 1 : 1;
+  d.last = t; save.daily[l] = d; persist();
+}
+
+function setMsg(t){ $('msg').textContent = t; }
+function announce(t){ $('live').textContent = ''; setTimeout(() => $('live').textContent = t, 30); }
+
+// ---------- rendering ----------
+function ariaFor(p){
+  const kind = p.id==='X' ? 'car' : p.len===3 ? 'truck' : 'car';
+  if (p.o==='H') return `${COLOR_NAME[p.id]} ${kind}, row ${p.r+1}, columns ${p.c+1}–${p.c+p.len}. Slides left and right.`;
+  return `${COLOR_NAME[p.id]} ${kind}, column ${p.c+1}, rows ${p.r+1}–${p.r+p.len}. Slides up and down.`;
+}
+function render(){
+  const focused = document.activeElement && document.activeElement.classList.contains('piece') ? +document.activeElement.dataset.i : -1;
+  grid.querySelectorAll('.piece,.ghost,.arrow').forEach(e => e.remove());
+  pieces.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = `piece ${p.len===3?'truck':'car'} ${p.o}`;
+    el.dataset.i = i; el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', ariaFor(p));
+    place(el, p);
+    el.style.setProperty('--c', COLORS[p.id] || '#999');
+    el.innerHTML = `<div class="body">${p.len===3?'<div class="cargo"></div><div class="cab"></div>':'<div class="roof"></div><div class="glass"></div>'}<div class="lbl">${p.id}</div></div>`;
+    el.addEventListener('pointerdown', startDrag);
+    el.addEventListener('keydown', pieceKey);
+    grid.appendChild(el);
+    p.el = el;
+  });
+  if (focused >= 0 && pieces[focused]) pieces[focused].el.focus({preventScroll:true});
+  updateCounters();
+}
+function updateCounters(){ $('moves').textContent = moves; $('undo').disabled = undoStack.length===0 || solved; }
+function place(el, p){
+  const u = 100/N;
+  el.style.left = (p.c*u)+'%'; el.style.top = (p.r*u)+'%';
+  el.style.width = ((p.o==='H'?p.len:1)*u)+'%';
+  el.style.height = ((p.o==='V'?p.len:1)*u)+'%';
+}
+function occupancy(except){
+  const g = Array.from({length:N}, () => Array(N).fill(-1));
+  pieces.forEach((p,i) => { if (i===except) return;
+    for (let k=0;k<p.len;k++) p.o==='H' ? g[p.r][p.c+k]=i : g[p.r+k][p.c]=i; });
+  return g;
+}
+function range(i){
+  const p = pieces[i], g = occupancy(i);
+  let lo = pos(p), hi = pos(p);
+  const free = v => p.o==='H' ? g[p.r][v]===-1 : g[v][p.c]===-1;
+  while (lo-1 >= 0 && free(lo-1)) lo--;
+  while (hi+p.len < N && free(hi+p.len)) hi++;
+  return [lo, hi];
+}
+
+// One move = one piece slid any distance. `fromOff` is the piece's current visual offset in cells (for the snap).
+function commitMove(i, to, fromOff){
+  const p = pieces[i], from = pos(p), cp = cellPx(), el = p.el;
+  if (to !== from){
+    undoStack.push(pieces.map(q => [q.r,q.c]));
+    if (p.o==='H') p.c = to; else p.r = to;
+    moves++;
+    clearHint();
+    timer.started = true; timerStart();
+    sfx.click();
+    el.setAttribute('aria-label', ariaFor(p));
+  }
+  place(el, p);
+  const rem = ((fromOff === undefined ? 0 : fromOff) - (to - from)) * cp;
+  el.classList.remove('anim');
+  el.style.transform = p.o==='H' ? `translateX(${rem}px)` : `translateY(${rem}px)`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('anim'); el.style.transform = ''; }));
+  updateCounters();
+  if (p.id==='X' && p.c === N-2) win();
+}
+
+// ---------- dragging (Pointer Events: mouse, touch and pen) ----------
+let drag = null;
+function startDrag(e){
+  if (solved || drag || (e.button !== undefined && e.button > 0)) return;
+  const el = e.currentTarget, i = +el.dataset.i, p = pieces[i];
+  e.preventDefault();
+  sfx.unlock();
+  try { el.focus({preventScroll:true}); } catch(_){}
+  try { el.setPointerCapture(e.pointerId); } catch(_){}
+  const [lo, hi] = range(i);
+  drag = {el, i, p, id:e.pointerId, start: p.o==='H'?e.clientX:e.clientY, lo, hi, from: pos(p), off:0, bumped:0};
+  el.classList.remove('anim'); el.classList.add('drag');
+  el.addEventListener('pointermove', moveDrag);
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', endDrag);
+  el.addEventListener('lostpointercapture', endDrag);
+}
+function moveDrag(e){
+  if (!drag || e.pointerId !== drag.id) return;
+  const cp = cellPx(), p = drag.p;
+  const raw = ((p.o==='H'?e.clientX:e.clientY) - drag.start) / cp;
+  const min = drag.lo - drag.from, max = drag.hi - drag.from;
+  const off = Math.max(min, Math.min(max, raw));
+  // a dull bump when the piece is pushed into a blocker or the wall
+  const push = raw > max + .12 ? 1 : raw < min - .12 ? -1 : 0;
+  if (push && push !== drag.bumped) sfx.bump();
+  if (!push && Math.abs(raw - Math.max(min, Math.min(max, raw))) < .02) drag.bumped = 0; else if (push) drag.bumped = push;
+  drag.off = off;
+  drag.el.style.transform = p.o==='H' ? `translateX(${off*cp}px)` : `translateY(${off*cp}px)`;
+}
+function endDrag(e){
+  if (!drag || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+  const {el, i, from, off} = drag;
+  el.removeEventListener('pointermove', moveDrag);
+  el.removeEventListener('pointerup', endDrag);
+  el.removeEventListener('pointercancel', endDrag);
+  el.removeEventListener('lostpointercapture', endDrag);
+  el.classList.remove('drag');
+  drag = null;
+  commitMove(i, from + Math.round(off), off);
+}
+
+// ---------- keyboard ----------
+function pieceKey(e){
+  const dir = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-1, ArrowDown:1}[e.key];
+  if (!dir) return;
+  e.preventDefault(); e.stopPropagation();
+  sfx.unlock();
+  if (solved) return;
+  const i = +e.currentTarget.dataset.i, p = pieces[i];
+  const horizKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (horizKey !== (p.o === 'H')){ setMsg(`That ${p.len===3?'truck':'car'} only slides ${p.o==='H'?'left and right':'up and down'}.`); sfx.bump(); return; }
+  const [lo, hi] = range(i), from = pos(p);
+  const to = e.shiftKey ? (dir < 0 ? lo : hi) : Math.max(lo, Math.min(hi, from + dir));
+  if (to === from){ sfx.bump(); return; }
+  commitMove(i, to, 0);
+}
+function typing(e){ const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ closeSheets(); return; }
+  if (typing(e) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); if (!anySheet()) undo(); return; }
+  if (e.ctrlKey || e.metaKey) return;
+  if ($('win').classList.contains('on')){
+    if (k === 'n' || e.key === 'Enter'){ e.preventDefault(); $('nextWin').click(); }
+    else if (k === 'r'){ e.preventDefault(); $('again').click(); }
+    return;
+  }
+  if (anySheet()) return;
+  if (k === 'h'){ e.preventDefault(); showHint(); }
+  else if (k === 'u'){ e.preventDefault(); undo(); }
+  else if (k === 'r'){ e.preventDefault(); resetBoard(); }
+  else if (k === 'n'){ e.preventDefault(); goNext(); }
+});
+
+// ---------- sound (WebAudio, synthesized; starts only after a user gesture) ----------
+const sfx = (() => {
+  let ctx = null;
+  const on = () => save.settings.sound !== false;
+  function unlock(){
+    if (!on()) return null;
+    try {
+      if (!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch(e){ ctx = null; }
+    return ctx;
+  }
+  function tone(freq, t0, dur, {type='sine', gain=.15, to=null, q=null}={}){
+    const c = ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + .006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    let node = o;
+    if (q){ const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = q; o.connect(f); node = f; }
+    node.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + .02);
+  }
+  function play(fn){ if (!on() || !ctx || ctx.state !== 'running') return; try { fn(ctx.currentTime); } catch(e){} }
+  return {
+    unlock,
+    click(){ play(t => { tone(1800, t, .035, {type:'triangle', gain:.06, to:900}); tone(320, t, .05, {gain:.05}); }); },
+    bump(){ play(t => tone(150, t, .12, {type:'sine', gain:.22, to:60, q:500})); },
+    jingle(){ play(t => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) =>
+      tone(f, t + k*.11, k === 3 ? .45 : .16, {type:'triangle', gain:.12}))); },
+    get ctx(){ return ctx; }
+  };
+})();
+document.addEventListener('pointerdown', () => sfx.unlock(), {capture:true, passive:true});
+document.addEventListener('keydown', () => sfx.unlock(), {capture:true});
+
+// ---------- winning ----------
+function win(){
+  solved = true;
+  timerPause();
+  updateCounters();
+  const time = Math.round(timerElapsed());
+  const x = pieces.find(p => p.id==='X');
+  const rm = reducedMotion();
+  setTimeout(() => {
+    x.el.style.transition = rm ? 'opacity .2s' : 'transform .55s cubic-bezier(.5,0,.8,.4)';
+    if (rm) x.el.style.opacity = '0'; else x.el.style.transform = `translateX(${cellPx()*3}px)`;
+  }, rm ? 0 : 200);
+
+  const min = current.min, stars = starsFor(moves, min, hintCount);
+  let newBest = '';
+  if (current.seed){
+    if (current.daily) markDaily(level);
+  } else {
+    const k = pkey(level, idx), old = save.puzzles[k];
+    if (!old || !old.solved) newBest = 'First solve!';
+    else {
+      const parts = [];
+      if (stars > old.stars) parts.push('more stars');
+      if (moves < old.best) parts.push('fewer moves');
+      if (time < old.time) parts.push('faster time');
+      if (parts.length) newBest = 'New best: ' + parts.join(', ') + '!';
+    }
+    save.puzzles[k] = old && old.solved
+      ? {solved:true, best:Math.min(old.best, moves), time:Math.min(old.time, time), stars:Math.max(old.stars, stars)}
+      : {solved:true, best:moves, time, stars};
+    persist();
+  }
+  updateDailyBtn();
+
+  $('wMoves').textContent = moves; $('wTime').textContent = fmtTime(time); $('wMin').textContent = min;
+  $('winText').textContent = moves <= min
+    ? (hintCount ? `The fewest moves possible, with ${hintCount} hint${hintCount>1?'s':''}.` : 'Perfect! The fewest moves possible.')
+    : `Best possible is ${min} moves.` + (hintCount ? ` (${hintCount} hint${hintCount>1?'s':''} used)` : '');
+  if (current.daily) $('winText').textContent += ` Daily streak: ${dailyInfo(level).streak} 🔥`;
+  $('newBest').textContent = newBest;
+  $('winStars').querySelectorAll('.s').forEach((s, k) => { s.className = 's' + (k < stars ? ' on pop' : ''); s.style.animationDelay = (k*.15+.1)+'s'; });
+  $('nextWin').textContent = current.seed ? (current.daily ? `Back to #${idx+1}` : 'New random') : 'Next puzzle';
+  announce(`Solved in ${moves} moves and ${fmtTime(time)}. ${stars} star${stars>1?'s':''}.`);
+  setTimeout(() => {
+    $('win').classList.add('on');
+    $('nextWin').focus({preventScroll:true});
+    sfx.jingle();
+    confetti();
+  }, rm ? 300 : 850);
+}
+function closeWin(){ $('win').classList.remove('on'); }
+
+function confetti(){
+  if (reducedMotion()) return;
+  const cv = $('confetti'), ctx = cv.getContext && cv.getContext('2d');
+  if (!ctx) return;
+  cv.hidden = false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr;
+  const cols = Object.values(COLORS);
+  const parts = Array.from({length:140}, (_, k) => ({
+    x: W * (k % 2 ? .2 : .8) + (Math.random() - .5) * W * .2, y: H * .55,
+    vx: (Math.random() - .5) * 14 * dpr, vy: -(10 + Math.random() * 12) * dpr,
+    w: (6 + Math.random() * 6) * dpr, h: (4 + Math.random() * 4) * dpr,
+    a: Math.random() * 6.28, va: (Math.random() - .5) * .3, c: cols[k % cols.length]}));
+  const t0 = performance.now();
+  (function frame(t){
+    const age = t - t0;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of parts){
+      p.vy += .45 * dpr; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - age / 2600); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore();
+    }
+    if (age < 2600) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, W, H); cv.hidden = true; }
+  })(t0);
+}
+
+// ---------- solver (BFS, one move = one slide of any distance) ----------
+function solveFrom(ps){
+  ps = ps || pieces;
+  const st = ps.map(p => ({len:p.len, o:p.o, line: p.o==='H'?p.r:p.c}));
+  const xi = ps.findIndex(p => p.id==='X');
+  const start = ps.map(pos);
+  const key = s => s.join(',');
+  const prev = new Map([[key(start), null]]);
+  let frontier = [start];
+  while (frontier.length){
+    const next = [];
+    for (const s of frontier){
+      if (s[xi] === N-2){
+        const path = []; let k = key(s);
+        while (prev.get(k)){ const [pk, mv] = prev.get(k); path.push(mv); k = pk; }
+        return path.reverse();
+      }
+      const g = Array.from({length:N}, () => Array(N).fill(-1));
+      s.forEach((v,i) => { const t=st[i]; for (let k=0;k<t.len;k++) t.o==='H' ? g[t.line][v+k]=i : g[v+k][t.line]=i; });
+      const sk = key(s);
+      for (let i=0;i<s.length;i++){
+        const t = st[i], v = s[i];
+        for (const d of [-1,1]){
+          let nv = v;
+          while (true){
+            nv += d;
+            const edge = d<0 ? nv : nv+t.len-1;
+            if (edge<0 || edge>=N) break;
+            if ((t.o==='H' ? g[t.line][edge] : g[edge][t.line]) !== -1) break;
+            const ns = s.slice(); ns[i] = nv;
+            const nk = key(ns);
+            if (!prev.has(nk)){ prev.set(nk, [sk, {i, to:nv}]); next.push(ns); }
+          }
+        }
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+
+// ---------- hint ----------
+function clearHint(){
+  grid.querySelectorAll('.ghost,.arrow').forEach(e => e.remove());
+  grid.querySelectorAll('.piece.hint').forEach(e => e.classList.remove('hint'));
+}
+function showHint(){
+  if (solved) return;
+  clearHint();
+  const path = solveFrom();
+  if (!path){ setMsg('No solution from here. Try Undo or Reset.'); return; }
+  const {i, to} = path[0], p = pieces[i];
+  hintCount++;
+  const ghostP = {...p}; if (p.o==='H') ghostP.c = to; else ghostP.r = to;
+  const gh = document.createElement('div'); gh.className = 'ghost';
+  place(gh, ghostP); gh.style.setProperty('--c', COLORS[p.id]); gh.innerHTML = '<div></div>';
+  grid.appendChild(gh);
+  p.el.classList.add('hint');
+  const fwd = to > pos(p);
+  const dir = fwd ? (p.o==='H'?'→':'↓') : (p.o==='H'?'←':'↑');
+  // arrow chip sits at the leading end of the piece, clear of the roof/cab graphic
+  const ar = document.createElement('div'); ar.className = 'arrow'; ar.textContent = dir; ar.setAttribute('aria-hidden','true');
+  const u = 100/N, along = fwd ? pos(p) + p.len - .32 : pos(p) + .32;
+  const cx = (p.o==='H' ? along : p.c + .5) * u, cy = (p.o==='V' ? along : p.r + .5) * u;
+  ar.style.left = cx+'%'; ar.style.top = cy+'%';
+  grid.appendChild(ar);
+  const dist = Math.abs(to - pos(p));
+  const name = p.id==='X' ? 'the red car' : `the ${COLOR_NAME[p.id].toLowerCase()} ${p.len===3?'truck':'car'}`;
+  setMsg(`Hint: slide ${name} ${dist} space${dist>1?'s':''} ${{'→':'right','←':'left','↑':'up','↓':'down'}[dir]}. ${path.length} move${path.length>1?'s':''} left from here.`);
+}
+
+// ---------- controls ----------
+function undo(){
+  if (!undoStack.length || solved) return;
+  const snap = undoStack.pop();
+  pieces.forEach((p,k) => { p.r = snap[k][0]; p.c = snap[k][1]; });
+  moves = Math.max(0, moves-1);
+  clearHint(); render();
+}
+function resetBoard(){ closeWin(); setPuzzle(current); }
+function goNext(){ closeWin(); current.seed ? load(level, idx) : load(level, idx+1); }
+$('undo').onclick = undo;
+$('reset').onclick = resetBoard;
+$('hint').onclick = showHint;
+$('prev').onclick = () => current.seed ? load(level, idx) : load(level, idx-1);
+$('next').onclick = () => current.seed ? load(level, idx) : load(level, idx+1);
+$('back').onclick = () => load(level, idx);
+document.querySelectorAll('#tabs .tab').forEach(t => t.onclick = () => {
+  const l = t.dataset.l;
+  // reopen the last puzzle played in that level, else the first unsolved one
+  const firstOpen = PUZZLES[l].findIndex((_, i) => !(record(l, i) || {}).solved);
+  load(l, save.lastIdx[l] !== undefined ? save.lastIdx[l] : Math.max(0, firstOpen));
+});
+$('seedForm').onsubmit = e => { e.preventDefault(); $('seed').blur(); playSeed($('seed').value, level); };
+$('rand').onclick = () => playSeed(newSeed(), level);
+$('daily').onclick = playDaily;
+$('again').onclick = () => { closeWin(); setPuzzle(current); };
+$('nextWin').onclick = () => { closeWin();
+  if (current.seed && !current.daily) playSeed(newSeed(), level); else goNext(); };
+
+
+// ---------- level select ----------
+let pickLevel = 'beginner', lastFocus = null;
+function anySheet(){ return $('picker').classList.contains('on') || $('settings').classList.contains('on'); }
+function openSheet(id){ lastFocus = document.activeElement; $(id).classList.add('on'); }
+function closeSheets(){
+  const was = anySheet();
+  ['picker','settings'].forEach(id => $(id).classList.remove('on'));
+  $('confirmBox').classList.remove('on');
+  if (was && lastFocus && lastFocus.focus) try { lastFocus.focus({preventScroll:true}); } catch(e){}
+}
+function levelSummary(l){
+  let n = 0, s = 0;
+  PUZZLES[l].forEach((_, i) => { const r = record(l, i); if (r && r.solved){ n++; s += r.stars; } });
+  return {n, s, total: PUZZLES[l].length};
+}
+function renderPicker(){
+  $('pickSheet').dataset.l = pickLevel;
+  document.querySelectorAll('#pickTabs .tab').forEach(t => { t.classList.toggle('on', t.dataset.l===pickLevel); t.setAttribute('aria-pressed', t.dataset.l===pickLevel); });
+  const sum = levelSummary(pickLevel);
+  $('summary').textContent = `${LEVEL_NAME[pickLevel]}: ${sum.n}/${sum.total} solved · ${sum.s}★ of ${sum.total*3}`;
+  const frag = document.createDocumentFragment();
+  PUZZLES[pickLevel].forEach((P, i) => {
+    const r = record(pickLevel, i), b = document.createElement('button');
+    b.className = 'tile' + (r && r.solved ? ' done' : '') + (!current.seed && pickLevel===level && i===idx ? ' cur' : '');
+    b.dataset.i = i;
+    const st = r && r.solved ? r.stars : 0;
+    b.innerHTML = `${i+1}<span class="ts">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span>` + (P.name ? '<span class="card-dot" aria-hidden="true">🃏</span>' : '');
+    b.setAttribute('aria-label', `Puzzle ${i+1}${P.name ? ', ' + P.name : ''}, ${P.min} moves, ` + (r && r.solved ? `solved, ${st} star${st>1?'s':''}` : 'not solved'));
+    b.onclick = () => { closeSheets(); load(pickLevel, i); };
+    frag.appendChild(b);
+  });
+  $('tiles').replaceChildren(frag);
+}
+$('num').onclick = () => { pickLevel = level; renderPicker(); openSheet('picker');
+  const cur = $('tiles').querySelector('.cur') || $('tiles').firstChild;
+  if (cur){ cur.scrollIntoView({block:'center'}); cur.focus({preventScroll:true}); } };
+document.querySelectorAll('#pickTabs .tab').forEach(t => t.onclick = () => { pickLevel = t.dataset.l; renderPicker(); $('tiles').scrollTop = 0; });
+$('pickClose').onclick = closeSheets;
+['picker','settings'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) closeSheets(); }));
+
+// ---------- settings ----------
+function applySettings(){
+  grid.classList.toggle('showlbl', !!save.settings.letters);
+  $('optLetters').checked = !!save.settings.letters;
+  const snd = save.settings.sound !== false;
+  $('optSound').checked = snd;
+  $('mute').textContent = snd ? '🔊' : '🔇';
+  $('mute').setAttribute('aria-label', snd ? 'Sound on. Tap to mute' : 'Sound off. Tap to unmute');
+  $('mute').setAttribute('aria-pressed', String(!snd));
+  const th = save.settings.theme || 'auto';
+  if (th === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = th;
+  document.querySelectorAll('#themeRow .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === th)));
+}
+$('gear').onclick = () => { $('confirmBox').classList.remove('on'); openSheet('settings'); $('setClose').focus(); };
+$('setClose').onclick = closeSheets;
+$('optLetters').onchange = e => { save.settings.letters = e.target.checked; persist(); applySettings(); };
+$('optSound').onchange = e => { save.settings.sound = e.target.checked; persist(); applySettings(); if (e.target.checked){ sfx.unlock(); sfx.click(); } };
+$('mute').onclick = () => { save.settings.sound = save.settings.sound === false; persist(); applySettings(); if (save.settings.sound){ sfx.unlock(); sfx.click(); } };
+document.querySelectorAll('#themeRow .btn').forEach(b => b.onclick = () => { save.settings.theme = b.dataset.t; persist(); applySettings(); });
+$('resetProgress').onclick = () => { $('confirmBox').classList.add('on'); $('confirmNo').focus(); };
+$('confirmNo').onclick = () => { $('confirmBox').classList.remove('on'); $('resetProgress').focus(); };
+$('confirmYes').onclick = () => {
+  const settings = save.settings;
+  save = freshSave(); save.settings = settings; persist();
+  $('confirmBox').classList.remove('on'); closeSheets();
+  load(level, idx);
+  setMsg('Progress erased. Fresh start!');
+};
+
+// ---------- start ----------
+applySettings();
+const hm = /^#(beginner|intermediate|advanced)-((?:\d{1,3}-)?[A-Za-z0-9]{1,16})$/.exec(location.hash);
+if (hm){
+  const l = hm[1];
+  load(l, save.lastIdx[l] !== undefined ? save.lastIdx[l] : 0);
+  const body = hm[2].toUpperCase().replace(/^\d+-/, '');
+  const t = /^D(\d{8})$/.exec(body);
+  playSeed(hm[2], l, t ? `${t[1].slice(0,4)}-${t[1].slice(4,6)}-${t[1].slice(6)}` : undefined);
+} else if (save.last && PUZZLES[save.last.level] && save.last.idx < PUZZLES[save.last.level].length){
+  load(save.last.level, save.last.idx);
+} else load('beginner', 0);
+</script>
+</body>
+</html>
